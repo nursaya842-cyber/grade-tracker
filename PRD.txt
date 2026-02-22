@@ -1,0 +1,752 @@
+# Product Requirements Document (PRD)
+## CVM University Recommendation System
+
+---
+
+## 📋 ОБЩАЯ ИНФОРМАЦИЯ
+
+**Название проекта:** UniCVM - CVM-ориентированная система рекомендаций для университета
+
+**Стек технологий:**
+- Frontend: Next.js 16 (App Router) используй context7
+- Backend: Supabase (PostgreSQL + Auth + Real-time)
+- UI: строго shadcn/ui
+- Deployment: Vercel
+- Charts: Recharts (встроен в shadcn)
+
+**Цель:** Создать систему персонализированных рекомендаций для студентов, преподавателей и администрации университета с элементами Lean/TPS визуализации.
+
+---
+
+## 👥 РОЛИ ПОЛЬЗОВАТЕЛЕЙ
+
+1. **Студент** - получает персональные рекомендации
+2. **Преподаватель/Куратор** - видит аналитику по студентам, получает рекомендации по работе со студентами
+3. **Администрация** - видит общую картину, метрики факультета/университета
+
+---
+
+## 🎯 ОСНОВНЫЕ ФУНКЦИИ
+
+### Для Студентов:
+1. **Dashboard с метриками**
+   - Academic Health Score (0-100)
+   - Engagement Index (0-100)
+   - Текущий статус (risk levels)
+   
+2. **Персональные рекомендации**
+   - Академические (консультации, дополнительные занятия)
+   - Социальные (клубы, мероприятия)
+   - Административные (сроки, документы)
+   
+3. **Прогресс трекинг**
+   - График посещаемости
+   - График оценок
+   - Выполненные рекомендации
+
+4. **Профиль 360**
+   - Личные данные
+   - Академическая история
+   - Социальная активность
+
+### Для Преподавателей:
+1. **Список студентов с риск-индикаторами**
+   - Красный/Желтый/Зеленый статус
+   - Сортировка по риску
+   
+2. **Детальная карточка студента**
+   - Все метрики
+   - История взаимодействий
+   
+3. **Рекомендации по работе со студентами**
+   - "Обратить внимание на..."
+   - "Предложить помощь..."
+
+### Для Администрации:
+1. **Heatmap университета**
+   - Визуализация проблемных зон
+   - По факультетам/курсам/группам
+   
+2. **Агрегированные метрики**
+   - Средний Academic Health
+   - Уровень вовлеченности
+   - Риск отчисления
+   
+3. **Lean/TPS визуализация**
+   - Value Stream Map (упрощенная)
+   - Bottleneck analysis
+   - WIP limits dashboard
+
+---
+
+## 📊 БАЗА ДАННЫХ (Supabase Schema)
+
+```sql
+-- Основные таблицы
+
+users (
+  id uuid PRIMARY KEY,
+  email text,
+  role text, -- 'student', 'teacher', 'admin'
+  full_name text,
+  created_at timestamp
+)
+
+student_profiles (
+  id uuid PRIMARY KEY,
+  user_id uuid REFERENCES users,
+  student_id text,
+  faculty text,
+  course integer,
+  group_name text,
+  gpa decimal,
+  attendance_rate decimal,
+  engagement_score integer,
+  academic_health_score integer,
+  risk_level text -- 'high', 'medium', 'low'
+)
+
+recommendations (
+  id uuid PRIMARY KEY,
+  student_id uuid REFERENCES student_profiles,
+  type text, -- 'academic', 'social', 'administrative'
+  title text,
+  description text,
+  priority integer,
+  status text, -- 'pending', 'completed', 'dismissed'
+  created_at timestamp,
+  due_date timestamp
+)
+
+attendance_records (
+  id uuid PRIMARY KEY,
+  student_id uuid REFERENCES student_profiles,
+  date date,
+  subject text,
+  status text -- 'present', 'absent', 'late'
+)
+
+grades (
+  id uuid PRIMARY KEY,
+  student_id uuid REFERENCES student_profiles,
+  subject text,
+  grade integer,
+  date date,
+  semester text
+)
+
+activities (
+  id uuid PRIMARY KEY,
+  student_id uuid REFERENCES student_profiles,
+  activity_type text,
+  title text,
+  date timestamp
+)
+
+faculty_metrics (
+  id uuid PRIMARY KEY,
+  faculty text,
+  course integer,
+  avg_health_score decimal,
+  avg_engagement decimal,
+  risk_count integer,
+  updated_at timestamp
+)
+```
+
+---
+
+## 🔄 ПОЛНЫЙ WORKFLOW (для AI агента)
+
+### ФАЗА 1: Инфраструктура и Аутентификация
+**Цель:** Создать базовую структуру проекта с авторизацией
+
+**Шаги:**
+1. **Инициализация проекта**
+   ```bash
+   npx create-next-app@latest unicvm --typescript --app
+   cd unicvm
+   npx shadcn-ui@latest init
+   ```
+
+2. **Установка зависимостей**
+   ```bash
+   npm install @supabase/supabase-js @supabase/ssr
+   npm install recharts lucide-react
+   ```
+
+3. **Настройка Supabase**
+   - Создать проект в Supabase
+   - Создать все таблицы из схемы выше
+   - Настроить Row Level Security (RLS)
+   - Добавить .env.local с ключами
+
+4. **Создать структуру проекта**
+   ```
+   /app
+     /auth
+       /login
+       /register
+     /student
+       /dashboard
+       /recommendations
+       /profile
+     /teacher
+       /dashboard
+       /students
+     /admin
+       /dashboard
+       /analytics
+     /api
+   /components
+     /ui (shadcn components)
+     /student
+     /teacher
+     /admin
+     /shared
+   /lib
+     /supabase
+     /utils
+   ```
+
+5. **Реализовать аутентификацию**
+   - Login page с email/password
+   - Registration с выбором роли
+   - Middleware для защиты роутов
+   - Redirect logic на основе роли
+
+6. **Создать базовый layout**
+   - Navbar с логотипом и user menu
+   - Sidebar навигация (зависит от роли)
+   - Использовать shadcn: Button, Card, Avatar, DropdownMenu
+
+**Результат Фазы 1:**
+- ✅ Работающая авторизация
+- ✅ Роутинг по ролям
+- ✅ База данных настроена
+- ✅ Базовый UI layout
+
+---
+
+### ФАЗА 2: Student Dashboard и Рекомендации
+**Цель:** Создать полнофункциональную панель студента
+
+**Шаги:**
+
+1. **Student Dashboard (/student/dashboard)**
+   
+   **Компоненты:**
+   - `MetricsCards` - 3 карточки с метриками:
+     ```tsx
+     - Academic Health Score (с цветовым индикатором)
+     - Engagement Index (с progress bar)
+     - Risk Level (badge: red/yellow/green)
+     ```
+   - `AttendanceChart` - Line chart посещаемости (Recharts)
+   - `GradesChart` - Bar chart оценок по предметам
+   - `UpcomingDeadlines` - список ближайших дедлайнов
+
+   **shadcn компоненты:** Card, Badge, Progress, Alert
+
+2. **Recommendations Page (/student/recommendations)**
+   
+   **Компоненты:**
+   - `RecommendationsList` - группировка по типам:
+     ```tsx
+     - Academic (красная иконка книги)
+     - Social (синяя иконка людей)
+     - Administrative (желтая иконка документа)
+     ```
+   - `RecommendationCard`:
+     ```tsx
+     - Title
+     - Description
+     - Priority (1-5 stars)
+     - Action buttons: Complete, Dismiss, Details
+     ```
+   - Фильтры: All, Pending, Completed
+   - Sorting: By priority, By date
+
+   **shadcn компоненты:** Card, Button, Tabs, Dialog, Checkbox
+
+3. **Student Profile (/student/profile)**
+   
+   **Секции:**
+   - Personal Info (read-only)
+   - Academic History (таблица с семестрами)
+   - Activity Timeline (вертикальная timeline)
+   - Progress Charts (circular progress для разных метрик)
+
+   **shadcn компоненты:** Card, Table, Separator, Avatar
+
+4. **Генерация рекомендаций (backend logic)**
+   
+   **Создать API route: /api/recommendations/generate**
+   ```typescript
+   // Логика:
+   1. Проверить GPA студента
+      - Если < 2.5 → создать рекомендацию "Консультация с куратором"
+   2. Проверить attendance_rate
+      - Если < 70% → "Улучшить посещаемость"
+   3. Проверить engagement_score
+      - Если < 30 → "Вступить в студенческий клуб"
+   4. Проверить последние оценки
+      - Если 2 подряд плохие → "Записаться на доп. занятия"
+   ```
+
+5. **Mock данные для тестирования**
+   - Создать seed скрипт
+   - Добавить 5-10 студентов с разными метриками
+   - Создать attendance records за последние 30 дней
+   - Создать grades за семестр
+   - Сгенерировать начальные рекомендации
+
+**Результат Фазы 2:**
+- ✅ Полный Student Dashboard
+- ✅ Система рекомендаций работает
+- ✅ Визуализация данных
+- ✅ Mock данные для тестирования
+
+---
+
+### ФАЗА 3: Teacher & Admin Panels
+**Цель:** Создать панели для преподавателей и администрации
+
+**Шаги:**
+
+1. **Teacher Dashboard (/teacher/dashboard)**
+   
+   **Компоненты:**
+   - `StudentsOverview` - статистика:
+     ```tsx
+     - Total students
+     - High risk count (красный)
+     - Medium risk count (желтый)
+     - Low risk count (зеленый)
+     ```
+   - `RiskStudentsList` - таблица студентов:
+     ```tsx
+     Columns:
+     - Name
+     - Student ID
+     - Risk Level (badge с цветом)
+     - Academic Health
+     - Engagement
+     - Last Activity
+     - Actions (View Details)
+     
+     Сортировка: по risk level (high first)
+     ```
+
+   **shadcn компоненты:** Card, Table, Badge, Button
+
+2. **Student Details Modal/Page (/teacher/students/[id])**
+   
+   **Секции:**
+   - Metrics Overview (все 3 метрики)
+   - Attendance Chart (последние 30 дней)
+   - Grades Table (с трендом)
+   - Recent Activities
+   - **Recommended Actions для преподавателя:**
+     ```tsx
+     - "Schedule 1-on-1 meeting"
+     - "Send encouragement message"
+     - "Refer to academic advisor"
+     ```
+   - История взаимодействий (timeline)
+
+   **shadcn компоненты:** Card, Table, Tabs, Dialog, Button, Badge
+
+3. **Admin Dashboard (/admin/dashboard)**
+   
+   **Компоненты:**
+   - `UniversityMetrics` - top-level метрики:
+     ```tsx
+     - Total Students
+     - Avg Academic Health
+     - Avg Engagement
+     - At-Risk Students %
+     ```
+   - `FacultyHeatmap` - таблица-матрица:
+     ```tsx
+     Rows: Факультеты
+     Columns: Курсы (1-4)
+     Cell color: зеленый (>70), желтый (50-70), красный (<50)
+     Value: avg_health_score
+     ```
+   - `TrendCharts` - динамика за 6 месяцев:
+     ```tsx
+     - Academic Health trend
+     - Engagement trend
+     - Risk level distribution (stacked area chart)
+     ```
+
+   **shadcn компоненты:** Card, Table, Badge
+
+4. **Admin Analytics (/admin/analytics)**
+   
+   **Lean/TPS Визуализация:**
+   - `ValueStreamMap` (упрощенная):
+     ```tsx
+     Блоки процесса:
+     1. Enrollment → 2. Onboarding → 3. Learning → 4. Assessment → 5. Graduation
+     
+     Под каждым блоком:
+     - Avg time (дни)
+     - Bottleneck indicator (если > threshold)
+     - Drop-off rate
+     ```
+   - `BottleneckAnalysis` - топ-5 проблемных точек:
+     ```tsx
+     - "High absence rate in Course 2"
+     - "Low engagement in IT Faculty"
+     - "Delayed grade submissions"
+     ```
+   - `WIPLimitsChart` - отслеживание:
+     ```tsx
+     - Open recommendations per student (should be < 5)
+     - Pending actions for teachers
+     ```
+
+   **shadcn компоненты:** Card, Alert, Progress, Separator
+
+5. **Faculty Comparison Page (/admin/faculties)**
+   - Таблица всех факультетов с метриками
+   - Возможность drill-down по курсам
+   - Export в CSV
+
+**Результат Фазы 3:**
+- ✅ Teacher Dashboard с управлением студентами
+- ✅ Admin Dashboard с общей картиной
+- ✅ Lean/TPS визуализация
+- ✅ Аналитические инструменты
+
+---
+
+### ФАЗА 4: Реальная Логика, Real-time и Финализация
+**Цель:** Добавить "умную" логику, интерактивность, полировку
+
+**Шаги:**
+
+1. **Улучшенный Recommendation Engine**
+   
+   **API: /api/recommendations/smart-generate**
+   ```typescript
+   // Более сложная логика:
+   
+   function calculateRecommendations(student) {
+     const recommendations = [];
+     
+     // Rule 1: Academic Risk
+     if (student.gpa < 2.5 && student.attendance_rate < 70) {
+       recommendations.push({
+         type: 'academic',
+         priority: 5,
+         title: 'Urgent: Academic Intervention Required',
+         description: 'Schedule meeting with academic advisor',
+         action: 'book_advisor_meeting'
+       });
+     }
+     
+     // Rule 2: Declining Trend
+     const recentGrades = getLastNGrades(student, 5);
+     if (isDecreasingTrend(recentGrades)) {
+       recommendations.push({
+         type: 'academic',
+         priority: 4,
+         title: 'Grades Declining',
+         description: 'Consider tutoring for struggling subjects',
+         action: 'find_tutor'
+       });
+     }
+     
+     // Rule 3: Social Isolation
+     if (student.engagement_score < 30) {
+       const suggestedClubs = matchStudentToClubs(student);
+       recommendations.push({
+         type: 'social',
+         priority: 3,
+         title: 'Low Social Engagement',
+         description: `Try joining: ${suggestedClubs.join(', ')}`,
+         action: 'join_club'
+       });
+     }
+     
+     // Rule 4: Positive Reinforcement
+     if (student.gpa > 3.5 && student.attendance_rate > 90) {
+       recommendations.push({
+         type: 'social',
+         priority: 2,
+         title: 'Great Performance!',
+         description: 'Consider mentoring junior students',
+         action: 'become_mentor'
+       });
+     }
+     
+     return recommendations;
+   }
+   ```
+
+2. **Real-time Updates (Supabase Realtime)**
+   
+   **Для студентов:**
+   - Подписка на новые рекомендации
+   - Уведомления в UI (toast notifications)
+   
+   **Для преподавателей:**
+   - Real-time обновление risk levels студентов
+   
+   **Код:**
+   ```typescript
+   // В компоненте
+   useEffect(() => {
+     const channel = supabase
+       .channel('recommendations')
+       .on('postgres_changes', {
+         event: 'INSERT',
+         schema: 'public',
+         table: 'recommendations',
+         filter: `student_id=eq.${studentId}`
+       }, (payload) => {
+         toast({
+           title: "New Recommendation",
+           description: payload.new.title
+         });
+         refreshRecommendations();
+       })
+       .subscribe();
+     
+     return () => supabase.removeChannel(channel);
+   }, [studentId]);
+   ```
+
+3. **Actions System - выполнение рекомендаций**
+   
+   **Создать:** `/api/recommendations/[id]/complete`
+   ```typescript
+   // Когда студент completes рекомендацию:
+   1. Обновить status → 'completed'
+   2. Записать в activity log
+   3. Пересчитать engagement_score (+5 points)
+   4. Проверить, нужны ли новые рекомендации
+   5. Уведомить куратора (если важная рекомендация)
+   ```
+
+4. **Notifications System**
+   
+   **Компоненты:**
+   - `NotificationBell` в navbar
+   - `NotificationsList` - dropdown или отдельная страница
+   - Типы уведомлений:
+     - Новая рекомендация (для студента)
+     - Студент в зоне риска (для преподавателя)
+     - Критическая метрика (для администрации)
+
+   **shadcn компоненты:** DropdownMenu, Badge, ScrollArea
+
+5. **Search & Filters**
+   
+   **Для Teacher Dashboard:**
+   - Поиск студента по имени/ID
+   - Фильтры:
+     - По risk level
+     - По курсу
+     - По факультету
+   
+   **Для Admin:**
+   - Фильтр по дате
+   - Фильтр по факультету
+   
+   **shadcn компоненты:** Input, Select, Combobox
+
+6. **Settings Page** (для всех ролей)
+   - Изменение пароля
+   - Email notifications preferences
+   - Theme toggle (dark/light mode)
+   
+   **shadcn компоненты:** Form, Switch, Button
+
+7. **Data Export**
+   - `/api/export/students` - CSV export для администрации
+   - `/api/export/recommendations` - export рекомендаций
+   - Кнопка "Export" на Admin Dashboard
+
+8. **Error Handling & Loading States**
+   - Skeleton loaders везде (shadcn Skeleton)
+   - Error boundaries
+   - Toast notifications для ошибок
+   - Empty states (когда нет данных)
+
+9. **Финальная полировка**
+   - Responsive design (мобильная адаптация)
+   - Accessibility (ARIA labels)
+   - Loading indicators
+   - Transitions и animations
+   - SEO metadata
+   - README с инструкциями
+
+10. **Deployment**
+    ```bash
+    # Vercel deployment
+    vercel --prod
+    
+    # Environment variables в Vercel:
+    - NEXT_PUBLIC_SUPABASE_URL
+    - NEXT_PUBLIC_SUPABASE_ANON_KEY
+    - SUPABASE_SERVICE_ROLE_KEY
+    ```
+
+**Результат Фазы 4:**
+- ✅ Умные рекомендации работают
+- ✅ Real-time обновления
+- ✅ Полный UX flow
+- ✅ Production-ready приложение
+- ✅ Deployed на Vercel
+
+---
+
+## 📁 ФИНАЛЬНАЯ СТРУКТУРА ПРОЕКТА
+
+```
+unicvm/
+├── app/
+│   ├── (auth)/
+│   │   ├── login/
+│   │   └── register/
+│   ├── student/
+│   │   ├── dashboard/
+│   │   ├── recommendations/
+│   │   └── profile/
+│   ├── teacher/
+│   │   ├── dashboard/
+│   │   └── students/[id]/
+│   ├── admin/
+│   │   ├── dashboard/
+│   │   ├── analytics/
+│   │   └── faculties/
+│   ├── api/
+│   │   ├── recommendations/
+│   │   ├── students/
+│   │   └── export/
+│   └── layout.tsx
+├── components/
+│   ├── ui/ (shadcn)
+│   ├── student/
+│   │   ├── MetricsCards.tsx
+│   │   ├── AttendanceChart.tsx
+│   │   ├── RecommendationCard.tsx
+│   │   └── ...
+│   ├── teacher/
+│   │   ├── StudentsTable.tsx
+│   │   ├── StudentDetailsModal.tsx
+│   │   └── ...
+│   ├── admin/
+│   │   ├── FacultyHeatmap.tsx
+│   │   ├── ValueStreamMap.tsx
+│   │   └── ...
+│   └── shared/
+│       ├── Navbar.tsx
+│       ├── Sidebar.tsx
+│       └── NotificationBell.tsx
+├── lib/
+│   ├── supabase/
+│   │   ├── client.ts
+│   │   ├── server.ts
+│   │   └── middleware.ts
+│   ├── utils/
+│   │   ├── calculations.ts
+│   │   ├── recommendations.ts
+│   │   └── helpers.ts
+│   └── constants.ts
+├── types/
+│   └── database.types.ts
+└── public/
+```
+
+---
+
+## 🎨 SHADCN UI COMPONENTS СПИСОК
+
+**Обязательно установить:**
+```bash
+npx shadcn-ui@latest add button
+npx shadcn-ui@latest add card
+npx shadcn-ui@latest add input
+npx shadcn-ui@latest add label
+npx shadcn-ui@latest add select
+npx shadcn-ui@latest add table
+npx shadcn-ui@latest add badge
+npx shadcn-ui@latest add dialog
+npx shadcn-ui@latest add dropdown-menu
+npx shadcn-ui@latest add avatar
+npx shadcn-ui@latest add separator
+npx shadcn-ui@latest add tabs
+npx shadcn-ui@latest add progress
+npx shadcn-ui@latest add alert
+npx shadcn-ui@latest add skeleton
+npx shadcn-ui@latest add toast
+npx shadcn-ui@latest add form
+npx shadcn-ui@latest add scroll-area
+npx shadcn-ui@latest add switch
+```
+
+---
+
+## ✅ ЧЕКЛИСТ ДЛЯ AI АГЕНТА
+
+### Фаза 1:
+- [ ] Next.js проект создан
+- [ ] Supabase подключен
+- [ ] База данных создана (все таблицы)
+- [ ] Auth работает (login/register)
+- [ ] Роутинг по ролям настроен
+- [ ] Базовый layout есть
+
+### Фаза 2:
+- [ ] Student Dashboard UI готов
+- [ ] Метрики отображаются
+- [ ] Чарты работают (Recharts)
+- [ ] Recommendations page готова
+- [ ] Логика генерации рекомендаций работает
+- [ ] Mock данные загружены
+
+### Фаза 3:
+- [ ] Teacher Dashboard готов
+- [ ] Список студентов с риск-индикаторами
+- [ ] Student Details страница
+- [ ] Admin Dashboard готов
+- [ ] Heatmap отображается
+- [ ] Lean/TPS визуализация есть
+
+### Фаза 4:
+- [ ] Умная логика рекомендаций
+- [ ] Real-time обновления работают
+- [ ] Notifications система
+- [ ] Actions (complete/dismiss) работают
+- [ ] Search & Filters
+- [ ] Export функционал
+- [ ] Responsive design
+- [ ] Deployed на Vercel
+
+---
+
+## 🚀 ИНСТРУКЦИИ ДЛЯ ЗАПУСКА
+
+```bash
+# 1. Клонировать и установить
+npm install
+
+# 2. Настроить .env.local
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+
+# 3. Запустить dev server
+npm run dev
+
+# 4. Открыть
+http://localhost:3000
+```
+
+---
+
+Этот PRD структурирован так, чтобы AI агент мог выполнять его поэтапно без путаницы. Каждая фаза - это законченный блок функциональности. Успехов с реализацией! 🎓
