@@ -1,4 +1,5 @@
 import { createClient } from "./server"
+import { createAdminClient } from "./admin"
 
 export async function getOrCreateStudentProfile(userId: string) {
     const supabase = await createClient()
@@ -14,8 +15,8 @@ export async function getOrCreateStudentProfile(userId: string) {
         return profile
     }
 
-    // 2. Fetch user to get details for auto-creation
-    const { data: { user } } = await supabase.auth.admin.getUserById(userId).catch(() => supabase.auth.getUser())
+    // 2. Use admin client to bypass RLS for auto-creation
+    const supabaseAdmin = createAdminClient()
 
     // 3. Auto-create a generic profile so the student doesn't see "setup incomplete"
     const newProfile = {
@@ -31,14 +32,14 @@ export async function getOrCreateStudentProfile(userId: string) {
         risk_level: 'low'
     }
 
-    const { data: createdProfile, error } = await supabase
+    const { data: createdProfile, error } = await supabaseAdmin
         .from('student_profiles')
         .insert(newProfile)
         .select()
         .single()
 
     if (error) {
-        console.error('Error auto-creating student profile:', error)
+        console.error('Error auto-creating student profile:', error.message || error)
         return null
     }
 

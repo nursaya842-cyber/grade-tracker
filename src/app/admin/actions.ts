@@ -203,3 +203,62 @@ export async function updateStudent(userId: string, formData: FormData) {
     revalidatePath('/admin/students')
     return { success: true }
 }
+
+// --- SUBJECTS ---
+export async function createSubject(formData: FormData) {
+    const name = formData.get('name') as string
+    const code = formData.get('code') as string
+    const facultyId = formData.get('faculty_id') as string
+    const description = formData.get('description') as string
+
+    if (!name || !code) return { error: 'Name and Code are required' }
+
+    const { error } = await supabaseAdmin
+        .from('subjects')
+        .insert([{
+            name,
+            code,
+            faculty_id: facultyId || null,
+            description
+        }])
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/admin/subjects')
+    return { success: true }
+}
+
+export async function updateSubject(id: string, formData: FormData) {
+    const name = formData.get('name') as string
+    const code = formData.get('code') as string
+    const facultyId = formData.get('faculty_id') as string
+    const description = formData.get('description') as string
+
+    const { error } = await supabaseAdmin
+        .from('subjects')
+        .update({
+            name,
+            code,
+            faculty_id: facultyId || null,
+            description
+        })
+        .eq('id', id)
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/admin/subjects')
+    return { success: true }
+}
+
+export async function deleteSubject(id: string) {
+    const { error } = await supabaseAdmin
+        .from('subjects')
+        .delete()
+        .eq('id', id)
+
+    if (error) return { error: error.message }
+
+    revalidatePath('/admin/subjects')
+    return { success: true }
+}
+

@@ -48,6 +48,11 @@ const routes = {
             icon: GraduationCap,
             href: '/admin/students',
         },
+        {
+            label: 'Subjects',
+            icon: BookOpen,
+            href: '/admin/subjects',
+        },
     ],
     teacher: [
         {
